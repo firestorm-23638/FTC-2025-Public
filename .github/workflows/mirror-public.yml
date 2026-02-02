@@ -1,0 +1,51 @@
+name: Mirror to Public Repo
+
+on:
+  schedule:
+    - cron: '50 6 * * *'  # 1:50 AM EST (6:50 AM UTC)
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Check for changes and push if needed
+        env:
+          PUBLIC_REPO_PAT: ${{ secrets.PUBLIC_REPO_PAT }}
+        run: |
+          # Remove credential helper set by actions/checkout (it overrides URL auth)
+          git config --unset-all http.https://github.com/.extraheader || true
+
+          PUBLIC_REPO="https://x-access-token:${PUBLIC_REPO_PAT}@github.com/firestorm-23638/FTC-2025-Public.git"
+
+          # Clone public repo to compare
+          git clone --depth 1 "$PUBLIC_REPO" ../public-repo 2>/dev/null || mkdir ../public-repo
+
+          # Remove .git directories for comparison
+          rm -rf ../public-repo/.git
+
+          # Compare contents (excluding .git)
+          if diff -rq --exclude='.git' . ../public-repo > /dev/null 2>&1; then
+            echo "No changes detected, skipping push"
+            exit 0
+          fi
+
+          echo "Changes detected, pushing snapshot"
+
+          # Configure git
+          git config user.name "Firestorm-bot"
+          git config user.email "bot@gfirestormrobotics.com"
+
+          # Create orphan branch (no history)
+          git checkout --orphan public-snapshot
+          git add -A
+          git commit -m "Code snapshot $(date -u +%Y-%m-%d)"
+
+          # Force push to public repo using PAT
+          git push --force "$PUBLIC_REPO" public-snapshot:main

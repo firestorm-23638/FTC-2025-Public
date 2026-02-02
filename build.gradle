@@ -1,0 +1,54 @@
+/**
+ * Top-level build file for ftc_app project.
+ *
+ * It is extraordinarily rare that you will ever need to edit this file.
+ */
+
+buildscript {
+    repositories {
+        mavenCentral()
+        google()
+    }
+    dependencies {
+        // Note for FTC Teams: Do not modify this yourself.
+        classpath 'com.android.tools.build:gradle:8.7.0'
+        classpath 'com.diffplug.spotless:spotless-plugin-gradle:6.25.0'
+    }
+}
+
+// This is now required because aapt2 has to be downloaded from the
+// google() repository beginning with version 3.2 of the Android Gradle Plugin
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Configure Spotless code formatter for TeamCode only
+project(':TeamCode') {
+    apply plugin: 'com.diffplug.spotless'
+
+    spotless {
+        java {
+            target 'src/**/*.java'
+            googleJavaFormat('1.15.0').aosp()  // AOSP = 4-space indent (more readable)
+            removeUnusedImports()
+            trimTrailingWhitespace()
+            endWithNewline()
+            importOrder('android', 'androidx', 'com', 'org', 'java', 'javax', '')
+        }
+    }
+}
+
+// Git hook installation task
+tasks.register('installGitHooks', Copy) {
+    description 'Installs git pre-commit hook for code formatting'
+    group 'git hooks'
+    from('scripts/pre-commit') { fileMode 0755 }
+    into '.git/hooks'
+}

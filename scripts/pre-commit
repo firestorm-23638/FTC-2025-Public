@@ -1,0 +1,27 @@
+#!/bin/sh
+# Pre-commit hook: formats Java code before commit
+
+echo "Running code formatter..."
+
+# Get staged Java files
+STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep '\.java$' || true)
+
+if [ -z "$STAGED" ]; then
+    echo "No Java files to format."
+    exit 0
+fi
+
+# Run formatter
+./gradlew spotlessApply --quiet
+
+# Re-add any files that were modified by formatter
+MODIFIED=$(git diff --name-only -- $STAGED)
+if [ -n "$MODIFIED" ]; then
+    echo "Formatted files:"
+    echo "$MODIFIED"
+    for file in $MODIFIED; do
+        git add "$file"
+    done
+fi
+
+exit 0
